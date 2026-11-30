@@ -94,7 +94,7 @@ class Marks:
             return
         hidden = app.hidden_now()
         shown = [k for k in self.missed if k not in hidden]
-        items = [self.photo(k, "bad") for k in shown]
+        items = [self.photo(k, "missed") for k in shown]
         if not items:
             view.show_layer("missed", None)
             view.set_labels([])

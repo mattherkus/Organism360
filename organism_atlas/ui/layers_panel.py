@@ -4,6 +4,7 @@
 Toggle - списку частей в 3D-просмотре."""
 
 import colorsys
+from functools import partial
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPalette, QPen
@@ -11,7 +12,7 @@ from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QScrollArea, QSizePolic
 
 from ..organs import ORGANS, SYSTEM_COLORS
 from ..theme import C
-from .scaling import px
+from .scaling import get_scale, px
 from .widgets import Dot, _hex, _mix, _rgb, bar, clear, color, flat_button, font, hbox, label, put, set_fg, vbox
 
 
@@ -34,6 +35,7 @@ class Toggle(QWidget):
 
     def __init__(self, text, on, command, c=None):
         super().__init__()
+        self.px = partial(px, scale=get_scale())
         self.command, self.on, self.c, self.text = command, on, c, text
         self.state = "normal"
         self.setCursor(Qt.PointingHandCursor)
@@ -49,10 +51,11 @@ class Toggle(QWidget):
 
     def sizeHint(self):
         fm = QFontMetrics(self.font())
-        return QSize(px(4 + 8 + 16 + 7) + fm.horizontalAdvance(self.text), max(fm.height(), px(16)) + 2 * px(3))
+        return QSize(self.px(4 + 8 + 16 + 7) + fm.horizontalAdvance(self.text),
+                     max(fm.height(), self.px(16)) + 2 * self.px(3))
 
     def minimumSizeHint(self):
-        return QSize(px(40), self.sizeHint().height())
+        return QSize(self.px(40), self.sizeHint().height())
 
     def show_state(self, state):
         self.state = state
@@ -78,6 +81,7 @@ class Toggle(QWidget):
             self.show_state("normal")
 
     def paintEvent(self, _e):
+        px = self.px
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         h = self.height()
@@ -141,6 +145,7 @@ class SearchBox(QLineEdit):
 
     def __init__(self, placeholder, text, on_change, on_enter):
         super().__init__(text)
+        self.px = partial(px, scale=get_scale())
         self.setPlaceholderText(placeholder)
         self.setFont(font(9))
         self.textChanged.connect(on_change)
@@ -159,6 +164,7 @@ class SearchBox(QLineEdit):
         super().keyPressEvent(e)
 
     def retheme(self):
+        px = self.px
         self.setStyleSheet("QLineEdit {background: %s; color: %s; border: %dpx solid %s; border-radius: %dpx;"
                            " padding: %dpx %dpx; selection-background-color: %s; selection-color: %s}"
                            " QLineEdit:focus {border-color: %s}"
@@ -175,6 +181,7 @@ class ScrollArea(QScrollArea):
 
     def __init__(self):
         super().__init__()
+        self.px = partial(px, scale=get_scale())
         self.setFrameShape(QFrame.NoFrame)
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -192,9 +199,10 @@ class ScrollArea(QScrollArea):
         return QSize(self.inner.sizeHint().width(), self.inner.sizeHint().height())
 
     def minimumSizeHint(self):
-        return QSize(self.inner.minimumSizeHint().width(), px(60))
+        return QSize(self.inner.minimumSizeHint().width(), self.px(60))
 
     def retheme(self):
+        px = self.px
         w = px(4)
         self.setStyleSheet("QScrollArea, QWidget#scrollInner {background: transparent}"
                            " QScrollBar:vertical {background: transparent; width: %dpx; margin: 0}"
@@ -271,6 +279,7 @@ class Slider(QSlider):
 
     def __init__(self, value, lo, hi, step, on_change, tip=None):
         super().__init__(Qt.Horizontal)
+        self.px = partial(px, scale=get_scale())
         self.setRange(lo, hi)
         self.setSingleStep(step)
         self.setPageStep(step * 4)
@@ -283,13 +292,18 @@ class Slider(QSlider):
         self.retheme()
 
     def retheme(self):
-        h = px(14)
+        px = self.px
+        track = px(4)
+        margin = (px(14) - track + 1) // 2
+        # Qt задаёт высоту бегунка как высоту дорожки плюс два отступа.
+        diameter = track + 2 * margin
         self.setStyleSheet(
             "QSlider {background: transparent; height: %dpx}"
             " QSlider::groove:horizontal {height: %dpx; background: %s; border-radius: %dpx}"
             " QSlider::sub-page:horizontal {background: %s; border-radius: %dpx}"
             " QSlider::handle:horizontal {background: %s; width: %dpx; margin: -%dpx 0; border-radius: %dpx}"
-            % (h + 2, px(4), C["border"], px(2), C["accent"], px(2), C["text"], h, (h - px(4)) // 2, h // 2))
+            % (diameter + 2, track, C["border"], track // 2, C["accent"], track // 2,
+               C["text"], diameter, margin, diameter // 2))
 
 
 class SystemHead(QWidget):

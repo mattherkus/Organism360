@@ -15,7 +15,7 @@ import time
 import traceback
 from datetime import date
 
-from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QActionGroup, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsOpacityEffect, QLineEdit, QMenu, QPlainTextEdit,
                                QScrollArea, QWidget)
@@ -33,7 +33,7 @@ from ..structures import KINDS, LAYER_OF, STRUCTURES
 from . import overlay, titlebar, toast
 from .achievements import button_text as achievements_text, show_achievements
 from .diseases import close_diseases, refresh_diseases, show_diseases
-from .scaling import fit_zoom, pick_zoom, px, set_scale
+from .scaling import fit_zoom, pick_zoom, px, set_scale, using_scale
 from .scheme_view import HIDE_FROM, ZOOM_STEPS, SchemeView, Stage
 from . import settings_window
 from .settings_window import refresh_settings, show_settings
@@ -43,7 +43,7 @@ from .cards import fill_card, fill_start
 from .flash_controller import FlashController
 from .history import CardHistory
 from .keyboard import KeyboardChoice
-from .layers_panel import (ORGANS_ALL, SEARCH, SKIN, by_color, count_organs, fill_layers, filter_organs,
+from .layers_panel import (ORGANS_ALL, ORGANS_LIST, SEARCH, SKIN, by_color, count_organs, fill_layers, filter_organs,
                            show_all_button)
 from .marks import Marks
 from .notes_ui import CardNotes
@@ -63,6 +63,7 @@ CRUMBS = 2                      # сколько прежних карточек
 CARD_FADE_MS = 180              # новая карточка справа проявляется за столько миллисекунд
 LATIN_TITLE = "Corpus humanum"  # подзаголовок окна - по-латыни на любом языке, как на титуле атласа
 WIDEST_SETUPS = ("find", "body")    # самые широкие карточки настройки викторины (fix_card_width)
+LAYERS_WIDTH = 214              # ширина панели при масштабе 100 %
 
 
 class App(QWidget):
@@ -110,6 +111,7 @@ class App(QWidget):
         self.levels = {}                       # {орган: уровень знания} для карты знаний и подсказки у курсора
         self.knowledge_image = None            # (для чего, картинка) - последняя карта знаний на схеме
         self.toggles = {}
+        self.layers_scale = 1.0
         # отложенные действия
         self.skin_timer = timer(self, self.apply_skin, 40)
         self.resize_timer = timer(self, self.start_build, 400)
@@ -182,7 +184,7 @@ class App(QWidget):
         sp = self.panel.sizePolicy()
         sp.setRetainSizeWhenHidden(True)
         self.panel.setSizePolicy(sp)
-        self.panel.setFixedWidth(px(214))
+        self.panel.setFixedWidth(px(LAYERS_WIDTH))
         left.addSpacing(px(10))
         left.addWidget(self.panel)
         left.addStretch(1)
@@ -375,7 +377,9 @@ class App(QWidget):
             new.show_info(self.cards.current, record=False)
         new.setWindowOpacity(0.0)                       # заголовок красится в showEvent, пока окно невидимо
         new.move(self.frameGeometry().topLeft())
-        if self.isMaximized():
+        if self.isFullScreen():
+            new.showFullScreen()
+        elif self.isMaximized():
             new.showMaximized()
         else:
             new.show()
@@ -691,23 +695,50 @@ class App(QWidget):
         return t("layers_show_organs") if self.hidden == set(self.organs()) else t("layers_hide_organs")
 
     def render_layers(self):
-        """построить панель слоёв заново (смена языка, схемы тела)"""
-        self.toggles = fill_layers(
-            self.panel, t("layers_title"),
-            [(name, t("layer_" + name), name in self.layers) for name in BODY_LAYERS],
-            t("layers_organs"),
-            [(system, t("system_" + system),
-              [(k, i18n.name(k), ORGANS[k]["color"], k not in self.hidden) for k in keys])
-             for system, keys in self.groups()],
-            self.toggle_layer, self.toggle_organ,
-            show_all=(t("layers_show_all"), self.show_all, self.something_hidden()),
-            organs_all=(self.organs_all_text(), self.toggle_all_organs),
-            search=(t("search_hint"), self.query, self.on_search, self.on_search_enter, t("search_nothing")),
-            fold=(self.layers_open, self.fold_layers),
-            skin=(self.skin_clear, self.set_skin_clear, t("skin_opacity")),
-            on_system=self.toggle_system, system_tip=t("layers_system_hint"),
-            folded=self.folded, on_fold=self.fold_system, fold_tip=t("layers_fold_hint"))
+        """построить панель слоёв заново (смена языка, схемы тела или масштаба)"""
+        with using_scale(self.ui_scale * self.layers_scale):
+            self.toggles = fill_layers(
+                self.panel, t("layers_title"),
+                [(name, t("layer_" + name), name in self.layers) for name in BODY_LAYERS],
+                t("layers_organs"),
+                [(system, t("system_" + system),
+                  [(k, i18n.name(k), ORGANS[k]["color"], k not in self.hidden) for k in keys])
+                 for system, keys in self.groups()],
+                self.toggle_layer, self.toggle_organ,
+                show_all=(t("layers_show_all"), self.show_all, self.something_hidden()),
+                organs_all=(self.organs_all_text(), self.toggle_all_organs),
+                search=(t("search_hint"), self.query, self.on_search, self.on_search_enter, t("search_nothing")),
+                fold=(self.layers_open, self.fold_layers),
+                skin=(self.skin_clear, self.set_skin_clear, t("skin_opacity")),
+                on_system=self.toggle_system, system_tip=t("layers_system_hint"),
+                folded=self.folded, on_fold=self.fold_system, fold_tip=t("layers_fold_hint"))
         self.apply_filter()
+
+    def resize_layers(self):
+        """Менять размеры панели ступенями, чтобы не пересобирать её при каждом пикселе."""
+        step = round((self.height() / self.ui_scale - 800) / 70)
+        expanded_steps = 10 if self.isMaximized() or self.isFullScreen() else 0
+        scale = 1 + 0.025 * (max(-4, min(step, 4)) + expanded_steps)
+        if scale == self.layers_scale:
+            return
+        search_box = self.toggles[SEARCH]
+        focused = search_box.hasFocus()
+        cursor, selection_start = search_box.cursorPosition(), search_box.selectionStart()
+        selection_length = search_box.selectionEnd() - selection_start
+        scroll = self.toggles[ORGANS_LIST].verticalScrollBar().value()
+        scroll = round(scroll * scale / self.layers_scale)
+        self.layers_scale = scale
+        self.panel.setFixedWidth(px(LAYERS_WIDTH, scale=self.ui_scale * scale))
+        self.render_layers()
+        self.layout().activate()
+        self.toggles[ORGANS_LIST].verticalScrollBar().setValue(scroll)
+        if focused:
+            search_box = self.toggles[SEARCH]
+            search_box.setFocus()
+            if selection_length:
+                search_box.setSelection(cursor, -selection_length if cursor != selection_start else selection_length)
+            else:
+                search_box.setCursorPosition(cursor)
 
     def apply_filter(self, to_top=True):
         """какие органы видны в списке панели: при поиске - найденные (свёрнутые системы не в счёт),
@@ -1124,10 +1155,16 @@ class App(QWidget):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        self.resize_layers()
         self.view.setGeometry(self.rect())
         self.view.reset_zoom(animate=False)              # новый размер окна - схема снова целиком
         self.stage.place()
         toast.place(self)
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.WindowStateChange and not self.isMinimized() and self.toggles:
+            self.resize_layers()
 
     def paintEvent(self, _e):
         QPainter(self).fillRect(self.rect(), color("bg"))

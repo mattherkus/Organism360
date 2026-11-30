@@ -34,8 +34,8 @@ The interface is in English and Russian, with Latin names for every organ, bone 
 - **3D** — anatomical meshes from open atlases (BodyParts3D, Human Reference Atlas, Open Anatomy, Z-Anatomy),
   rendered on the GPU with OpenGL 3.3 (with a NumPy fallback). Parts of a model can be hidden or named under
   the cursor, and *Find the part* is a mini-quiz inside the 3D view.
-- **Comfort** — light (default), dark or *Match system* theme, interface scaling,
-  keyboard control without a mouse, reading a card aloud, and a short tour of the window on the first launch.
+- **Comfort** — light, dark or *Match system* (default) theme, interface scaling, a Layers / Organs panel that
+  adapts to the window height, keyboard control without a mouse, reading a card aloud, and a first-launch tour.
 
 | | |
 |---|---|

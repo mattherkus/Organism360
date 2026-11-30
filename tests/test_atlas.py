@@ -186,7 +186,7 @@ class AtlasTests(unittest.TestCase):
 
     def test_overlays(self):
         for key in ORGANS:
-            for kind in ("hover", "target", "ok", "bad"):
+            for kind in ("hover", "target", "ok", "bad", "missed"):
                 im, (ox, oy) = self.atlas.overlay(key, kind)
                 self.assertEqual(im.mode, "RGBA")
 
@@ -204,6 +204,15 @@ class AtlasTests(unittest.TestCase):
         open_ = (d["hit"] > 0.5) & (self.atlas._cover("trachea") < 0.1)        # видимая часть трахеи
         self.assertGreater(a[y0:y0 + h, x0:x0 + w][open_].mean(), 0.3)
 
+    def test_missed_organs_have_a_stronger_outer_outline(self):
+        for key in ("stomach", "intestines", "trachea"):
+            organ = self.atlas.org[key]
+            missed, (x, _) = self.atlas.overlay(key, "missed")
+            target, _ = self.atlas.overlay(key, "target")
+            outside = np.pad(organ["hit"], organ["origin"][0] - x) < 0.05
+            missed_outline = outside & (np.asarray(missed)[..., 3] >= 204)
+            target_outline = outside & (np.asarray(target)[..., 3] >= 204)
+            self.assertGreater(missed_outline.sum(), target_outline.sum(), key)
 
     def test_center_inside_organ(self):
         """точка в глубине органа (к ней идёт выноска подписи ошибки в итогах): на самом органе и не на его

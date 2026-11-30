@@ -31,7 +31,7 @@ CHOICES = {
     "updates": ("on", "off"),                    # раз в день спрашивать GitHub о новой версии (updates.py)
     "onboarding": ("show", "done"),              # подсказки при первом запуске (ui/onboarding.py): ещё не видели
 }
-DEFAULTS = {"theme": "paper", "quality": "medium", "ui_scale": 1.0, "quiz_level": "medium", "quiz_timer": 0,
+DEFAULTS = {"theme": "system", "quality": "medium", "ui_scale": 1.0, "quiz_level": "medium", "quiz_timer": 0,
             "quiz_length": 10, "body": "male", "animation": "on",
             "quiz_mode": "find", "layers_panel": "open", "updates": "on", "onboarding": "show"}
 

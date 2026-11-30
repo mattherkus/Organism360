@@ -5,6 +5,7 @@
 и 3D рисуются в настоящих пикселях экрана (devicePixelRatio), поэтому остаются чёткими."""
 
 import math
+from contextlib import contextmanager
 
 from ..geometry import H, W
 
@@ -20,8 +21,19 @@ def get_scale():
     return _scale
 
 
-def px(v):
-    return int(round(v * _scale))
+@contextmanager
+def using_scale(value):
+    """Масштаб на время построения отдельной панели."""
+    previous = get_scale()
+    set_scale(value)
+    try:
+        yield
+    finally:
+        set_scale(previous)
+
+
+def px(v, *, scale=None):
+    return int(round(v * (_scale if scale is None else scale)))
 
 
 def fs(points):

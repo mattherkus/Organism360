@@ -475,7 +475,7 @@ class Atlas:
         return None
 
     def overlay(self, key, kind):
-        """RGBA-картинка подсветки и её положение. kind: hover / target / ok / bad"""
+        """RGBA-картинка подсветки и её положение. kind: hover / target / ok / bad / missed"""
         while True:                                       # что успел посчитать warm(), если оно ещё годится
             try:
                 hidden, done, item = self._warm.get_nowait()
@@ -538,28 +538,37 @@ class Atlas:
         vis = 1.0 - np.clip(self._cover(key, pad, hidden), 0, 1)
         g1 = gblur(m, 1.3 * Z)
         rim = np.clip((1 - g1) * m * 2.2 + g1 * (1 - m) * 2.4, 0, 1)
-        glow = gblur(m, 3.4 * Z) * (1 - m)
         yy, xx = np.mgrid[0:h, 0:w]
         edge = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy)).astype(np.float32)
         fade = np.clip(edge / (7.0 * Z), 0, 1)            # мягко гасим подсветку у края кадра
-        # светлый орган (трахея, мочевой пузырь): почти белый контур на нём не виден - берём насыщенный
-        # цвет подсветки и заливку плотнее. light: 0 - орган тёмный или средний, 1 - светлый
-        light = float(np.clip((self._lum(key) - LIGHT_FROM) / 0.15, 0, 1))
-        if kind in ("hover", "target"):
-            # заметная подсветка: орган залит цветом подсветки, по краю - яркая широкая обводка, за ней -
-            # тёмная тонкая (видна и на светлом фоне, и на светлом органе) и широкое свечение
-            col = np.array(HOVER_C if kind == "hover" else TARGET_C, np.float32)
-            band = np.clip(gblur(m, 2.4 * Z) * (1 - m) * 3.2, 0, 1)          # яркая полоса снаружи органа
-            dark = np.clip(gblur(m, 3.4 * Z) * (1 - m) * 3.0 - band, 0, 1)   # тонкая тёмная - за ней
-            halo = gblur(m, 5.0 * Z) * (1 - m)
-            edge_c = col * 0.35 + 0.65 * (1 - light)                         # у края - светлее, у светлого органа - цвет
-            fill_a = (0.36 if kind == "hover" else 0.40) + 0.15 * light
+        if kind in ("hover", "target", "missed"):
+            if kind == "missed":
+                # В итогах красная заливка различима по светлой обводке с тёмной каймой вокруг неё.
+                col = np.array((1.0, 0.18, 0.24), np.float32)
+                edge_c = np.array((1.0, 0.72, 0.72), np.float32)
+                inner = np.clip(gblur(m, 1.7 * Z) * 6.0, 0, 1)
+                outer = np.maximum(inner, np.clip(gblur(m, 3.0 * Z) * 6.0, 0, 1))
+                outside = 1 - m
+                border = inner * outside + rim * m * 0.45
+                dark = (outer - inner) * outside
+                halo = gblur(m, 5.5 * Z) * outside * (1 - outer)
+                parts = ((m * 0.58, col), (border, edge_c), (dark, col * 0.18), (halo * 1.6, col))
+            else:
+                # На светлых органах насыщенный контур различим лучше почти белого.
+                light = float(np.clip((self._lum(key) - LIGHT_FROM) / 0.15, 0, 1))
+                col = np.array(HOVER_C if kind == "hover" else TARGET_C, np.float32)
+                band = np.clip(gblur(m, 2.4 * Z) * (1 - m) * 3.2, 0, 1)
+                dark = np.clip(gblur(m, 3.4 * Z) * (1 - m) * 3.0 - band, 0, 1)
+                halo = gblur(m, 5.0 * Z) * (1 - m)
+                edge_c = col * 0.35 + 0.65 * (1 - light)
+                fill_a = (0.36 if kind == "hover" else 0.40) + 0.15 * light
+                parts = ((m * fill_a, col), (rim * 0.95 + band, edge_c), (dark * 0.6, col * 0.18), (halo * 0.85, col))
             # доли слоёв: заливка, обводка, тёмная кайма, свечение; цвет пикселя - их смесь по долям
-            parts = ((m * fill_a, col), (rim * 0.95 + band, edge_c), (dark * 0.6, col * 0.18), (halo * 0.85, col))
             a = sum(w for w, _ in parts)
             rgb = sum(w[..., None] * c for w, c in parts) / np.maximum(a, 1e-6)[..., None]
         else:
             fill = np.array((0.18, 0.55, 0.34) if kind == "ok" else (0.78, 0.22, 0.19), np.float32)
+            glow = gblur(m, 3.4 * Z) * (1 - m)
             a = m * 0.82 + rim * 0.5 + glow * 0.4
             rim_c = fill * 0.45 + 0.55
             rgb = fill[None, None, :] * (1 - rim[..., None]) + rim_c[None, None, :] * rim[..., None]

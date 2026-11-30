@@ -1547,6 +1547,47 @@ class AppTests(unittest.TestCase):
         for w in (a.panel, a.header):                       # подсказка у курсора в узком окне может задеть карточку
             self.assertNotIn(w, hover.seen)
 
+    def test_layers_scale_with_window(self):
+        from organism_atlas.ui.layers_panel import SEARCH, SKIN
+
+        a = self.app
+        a.resize(a.width(), a.minimumHeight())
+        pump()
+        normal_width = a.panel.width()
+        normal_font = a.toggles[SEARCH].font().pointSizeF()
+        main_font = a.title.font().pointSizeF()
+        search_box = a.toggles[SEARCH]
+        search_box.setText(i18n.name("heart"))
+        search_box.setFocus()
+        search_box.setSelection(0, 2)
+        a.set_skin_clear(35)
+        a.fold_system("circulatory")
+        a.resize(a.width(), a.minimumHeight() + 200)
+        pump()
+        self.assertGreater(a.panel.width(), normal_width)
+        if a.isActiveWindow():
+            self.assertTrue(a.toggles[SEARCH].hasFocus())
+            self.assertEqual(a.toggles[SEARCH].selectedText(), i18n.name("heart")[:2])
+        a.resize(a.width(), a.minimumHeight())
+        pump()
+        a.showMaximized()
+        pump()
+        self.assertGreater(a.panel.width(), normal_width)
+        a.showNormal()
+        pump()
+        a.showFullScreen()
+        pump()
+        self.assertGreater(a.panel.width(), normal_width)
+        self.assertGreater(a.toggles[SEARCH].font().pointSizeF(), normal_font)
+        self.assertEqual(a.title.font().pointSizeF(), main_font)
+        self.assertEqual(a.toggles[SEARCH].text(), i18n.name("heart"))
+        self.assertEqual(a.toggles[SKIN].value(), 35)
+        self.assertNotIn("circulatory", a.folded)
+        a.showNormal()
+        pump()
+        self.assertEqual(a.panel.width(), normal_width)
+        self.assertEqual(a.toggles[SEARCH].font().pointSizeF(), normal_font)
+
     def test_resize_after_hover(self):
         """после наведения окно поменяло размер: схема перерисовалась, подсветка работает"""
         self.hover_heart()

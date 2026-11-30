@@ -257,7 +257,7 @@ class SchemeView(QWidget):
             size = QSizeF(self.base.width() / d, self.base.height() / d) if ready else self.scheme
             p.drawImage(QRectF(QPointF(0, 0), size), self.base)
             if ready:
-                for name in ("anim", "knowledge", "missed", "target", "hover", "reveal", "flash"):
+                for name in ("anim", "knowledge", "target", "hover", "missed", "reveal", "flash"):
                     item = self.layers[name]
                     if item is not None:
                         im, x, y = item

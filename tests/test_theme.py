@@ -17,7 +17,7 @@ class PaletteTests(unittest.TestCase):
                 self.assertGreaterEqual(theme.contrast(pal[fg], pal[bg]), 4.5, (name, fg, bg))
 
     def test_atlas_themes(self):
-        """светлая (по умолчанию) и тёмная: схема прямо на странице - её фон как у окна;
+        """светлая и тёмная: схема прямо на странице - её фон как у окна;
         окно тёмной темы тёмное, светлой - светлое"""
         from organism_atlas.ui import titlebar
         self.assertEqual(theme.DEFAULT, "paper")
@@ -104,11 +104,11 @@ class Render3DBackgroundTests(unittest.TestCase):
 
 class PrefsTests(unittest.TestCase):
     def test_get_validates(self):
-        self.assertEqual(settings.get({}, "theme"), "paper")
+        self.assertEqual(settings.get({}, "theme"), theme.SYSTEM)
         self.assertEqual(settings.get({"theme": "black"}, "theme"), "black")
         self.assertEqual(settings.get({"theme": "light"}, "theme"), "paper")      # убранные темы
         self.assertEqual(settings.get({"theme": "contrast"}, "theme"), "black")
-        self.assertEqual(settings.get({"theme": "neon"}, "theme"), "paper")
+        self.assertEqual(settings.get({"theme": "neon"}, "theme"), theme.SYSTEM)
         self.assertEqual(settings.get({"quality": ["high"]}, "quality"), "medium")
         self.assertEqual(settings.get({"ui_scale": 1.25}, "ui_scale"), 1.25)
         self.assertEqual(settings.get({"ui_scale": True}, "ui_scale"), 1.0)
