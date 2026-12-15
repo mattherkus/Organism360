@@ -21,7 +21,6 @@ SIZE = (1440, 900)                  # размер окна на снимках 
 GIF_SIZE = (360, 300)               # кадр вращающейся 3D-модели
 GIF_FRAMES = 36                     # кадров на оборот
 GIF_MS = 70                         # длительность кадра
-RU_SHOTS = ("heart", "muscles", "flashcards", "3d")    # на русском - только эти (для README.md)
 
 
 def wait(cond, seconds=60):
@@ -107,8 +106,7 @@ def main():
         return d / ("%s%s.png" % (n, suffix))
 
     def shoot(n):
-        if a.lang == "en" or n in RU_SHOTS:
-            shot(win, name(n))
+        shot(win, name(n))
 
     settle()
     shoot("start")                                     # стартовая карточка: экскурсии, флеш-карточки
