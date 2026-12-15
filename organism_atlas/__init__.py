@@ -14,4 +14,4 @@
 Нужны: Python 3, numpy, Pillow, PySide6, moderngl (requirements.txt).
 """
 
-__version__ = "1.2.1"                             # версия установщика: tools/build_setup.py
+__version__ = "1.3.0"                             # версия установщика: tools/build_setup.py
